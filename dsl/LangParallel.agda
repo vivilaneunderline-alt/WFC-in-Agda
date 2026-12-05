@@ -13,7 +13,6 @@ import Data.Nat as Nat
 open import WFC_parametric using (module ArOps)
 open import IO
 
-Intrinsically typed, scoped first-order syntax, following the CNN DSL.
 data Ty : Set where
   bool nat : Ty
   ix : ℕ → Ty
@@ -34,7 +33,6 @@ data Red : Ty → Set where
   add : Red nat
   and or : Red bool
 
--- Only monoidal folds can be reordered. Independent writes use imap.
 data E (Γ : Ctx) : Ty → Set where
   var : Var Γ a → E Γ a
   number : ℕ → E Γ nat
@@ -53,7 +51,6 @@ data E (Γ : Ctx) : Ty → Set where
   imap : E (ix n ∷ Γ) a → E Γ (arr n a)
   select : E Γ (arr n a) → E Γ (ix n) → E Γ a
   foldShape : Red a → E (ix n ∷ Γ) a → E Γ a
-  -- At most fuel transitions, checking the predicate before each step.
   while : E Γ nat → E Γ a → E (a ∷ Γ) bool → E (a ∷ Γ) a → E Γ a
 
 Sem : Ty → Set
@@ -113,7 +110,6 @@ eval (foldShape {n = n} op body) ρ =
 eval (while fuel initial test step) ρ =
   iterate (eval fuel ρ) (λ x → eval test (x , ρ)) (λ x → eval step (x , ρ)) (eval initial ρ)
 
--- Fresh names are determined by binder depth. Each binder scopes its body.
 Names : Ctx → Set
 Names [] = Data.Unit.⊤ where import Data.Unit
 Names (a ∷ Γ) = String × Names Γ
@@ -163,44 +159,3 @@ emit (while fuel initial test step) ρ depth =
      emit initial ρ depth ++ ") while " ++ f ++ " > 0 && " ++
      emit test names (suc depth) ++ " do (" ++ f ++ " - 1, " ++
      emit step names (suc depth) ++ ")).1)"
-
--- Generic WFC support kernel. Neighbour candidates can come from any WaveRep.
--- Context at the scalar expression: q, direction, pattern, cell, neighbours, rules, wave.
-prune : (cells patterns directions : ℕ) →
-  E (arr cells (arr directions (arr patterns bool)) ∷
-     arr patterns (arr directions (arr patterns bool)) ∷
-     arr cells (arr patterns bool) ∷ []) (arr cells (arr patterns bool))
-prune cells patterns directions = imap (imap
-  (both (select (select (var (vs (vs (vs (vs vz))))) (var (vs vz))) (var vz))
-    (foldShape {n = directions} and
-      (foldShape {n = patterns} or
-        (both
-          (select (select (select (var (vs (vs (vs (vs vz)))))
-            (var (vs (vs (vs vz))))) (var (vs vz))) (var vz))
-          (select (select (select (var (vs (vs (vs (vs (vs vz))))))
-            (var (vs (vs vz)))) (var (vs vz))) (var vz)))))))
-
--- A bounded loop demonstrates explicit let, loop state, and branching.
-control : E (nat ∷ []) nat
-control = letE (number 0)
-  (while (var (vs vz)) (var vz)
-    (less (var vz) (number 3))
-    (ifE (less (var vz) (number 2)) (plus (var vz) (number 1)) (number 3)))
-
-open import Data.Unit using (tt)
-source : String
-source = "entry prune (neighbours: [2][2][3]bool) (rules: [3][2][3]bool) (wave: [2][3]bool) =\n" ++
-  emit (letE (prune 2 3 2) (var vz)) ("neighbours" , "rules" , "wave" , tt) 0 ++ "\n" ++
-  "entry control (limit: i64) = " ++ emit control ("limit" , tt) 0 ++ "\n"
-
-main : Main
-main = run (putStrLn source)
-
--- Executable semantic checks for fuel exhaustion and early termination.
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-control-zero : eval control (0 , tt) ≡ 0
-control-zero = refl
-control-two : eval control (2 , tt) ≡ 2
-control-two = refl
-control-stop : eval control (8 , tt) ≡ 3
-control-stop = refl
