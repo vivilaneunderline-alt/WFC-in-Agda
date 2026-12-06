@@ -163,3 +163,20 @@ emit (while fuel initial test step) ρ depth =
      emit initial ρ depth ++ ") while " ++ f ++ " > 0 && " ++
      emit test names (suc depth) ++ " do (" ++ f ++ " - 1, " ++
      emit step names (suc depth) ++ ")).1)"
+
+
+-- Generic WFC support kernel. Neighbour candidates can come from any WaveRep.
+-- q, direction, pattern, cell, neighbours, rules, wave.
+prune : (cells patterns directions : ℕ) →
+  E (arr cells (arr directions (arr patterns bool)) ∷
+     arr patterns (arr directions (arr patterns bool)) ∷
+     arr cells (arr patterns bool) ∷ []) (arr cells (arr patterns bool))
+prune cells patterns directions = imap (imap
+  (both (select (select (var (vs (vs (vs (vs vz))))) (var (vs vz))) (var vz))
+    (foldShape {n = directions} and
+      (foldShape {n = patterns} or
+        (both
+          (select (select (select (var (vs (vs (vs (vs vz)))))
+            (var (vs (vs (vs vz))))) (var (vs vz))) (var vz))
+          (select (select (select (var (vs (vs (vs (vs (vs vz))))))
+            (var (vs (vs vz)))) (var (vs vz))) (var vz)))))))
