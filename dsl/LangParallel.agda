@@ -20,7 +20,7 @@ data Ty : Set where
   pair : Ty → Ty → Ty
 
 Ctx = List Ty
-variable
+variable -- De Bruijn index
   Γ : Ctx
   a b : Ty
   n : ℕ
@@ -38,20 +38,24 @@ data E (Γ : Ctx) : Ty → Set where
   number : ℕ → E Γ nat
   boolean : Bool → E Γ bool
   index : Fin n → E Γ (ix n)
-  ordinal : E Γ (ix n) → E Γ nat
+  ordinal : E Γ (ix n) → E Γ nat  -- toℕ
+
   plus : E Γ nat → E Γ nat → E Γ nat
   less : E Γ nat → E Γ nat → E Γ bool
   both : E Γ bool → E Γ bool → E Γ bool
   same : E Γ bool → E Γ bool → E Γ bool
+
   tuple : E Γ a → E Γ b → E Γ (pair a b)
   fst : E Γ (pair a b) → E Γ a
   snd : E Γ (pair a b) → E Γ b
+
   letE : E Γ a → E (a ∷ Γ) b → E Γ b
   ifE : E Γ bool → E Γ a → E Γ a → E Γ a
+  while : E Γ nat → E Γ a → E (a ∷ Γ) bool → E (a ∷ Γ) a → E Γ a
+
   imap : E (ix n ∷ Γ) a → E Γ (arr n a)
   select : E Γ (arr n a) → E Γ (ix n) → E Γ a
   foldShape : Red a → E (ix n ∷ Γ) a → E Γ a
-  while : E Γ nat → E Γ a → E (a ∷ Γ) bool → E (a ∷ Γ) a → E Γ a
 
 Sem : Ty → Set
 Sem bool = Bool
