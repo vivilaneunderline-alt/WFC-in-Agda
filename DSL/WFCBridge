@@ -1,0 +1,29 @@
+{-# OPTIONS --guardedness #-}
+module WFCBridge where
+
+open import WFC_parametric using (module ArOps; module WFC)
+open ArOps
+open WFC using (Dimensions; WaveRep; module Core; module HaloWaveRep)
+import LangParallel as L
+open import WFCParallel using (module Operations)
+
+flat : ∀ {s} → P s → Fin (shapeSize s)
+flat (ι i) = i
+flat (i ⊗ j) = F.combine (flat i) (flat j)
+
+unflat : ∀ s → Fin (shapeSize s) → P s
+unflat (ι _) i = ι i
+unflat (s ⊗ t) i = let u = F.remQuot {shapeSize s} (shapeSize t) i
+  in unflat s (proj₁ u) ⊗ unflat t (proj₂ u)
+
+decode : ∀ {s} (i : P s) → unflat s (flat i) ≡ i
+decode (ι i) = refl
+decode {s ⊗ t} (i ⊗ j) = trans
+  (cong (λ u → unflat s (proj₁ u) ⊗ unflat t (proj₂ u)) (FP.remQuot-combine (flat i) (flat j)))
+  (cong₂ _⊗_ (decode i) (decode j))
+
+encode : ∀ s i → flat (unflat s i) ≡ i
+encode (ι _) i = refl
+encode (s ⊗ t) i = let u = F.remQuot {shapeSize s} (shapeSize t) i in
+  trans (cong₂ F.combine (encode s (proj₁ u)) (encode t (proj₂ u)))
+        (FP.combine-remQuot {shapeSize s} (shapeSize t) i)
