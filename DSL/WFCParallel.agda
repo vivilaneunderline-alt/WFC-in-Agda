@@ -15,8 +15,6 @@ import Data.Nat.Show
 open import Text.Printf using (printf)
 open import IO
 
--- Core algorithms are typed terms. Only declarations and external -1 sentinels
--- are printed outside emit. Natural intermediate values must fit signed i64.
 axes : Sh → ℕ → List (Data.Product._×_ ℕ ℕ)
 axes (dim n) stride = (n , stride) ∷ []
 axes (x ×ₛ y) stride = append (axes x (stride * shapeSize y)) (axes y stride)
